@@ -8293,7 +8293,7 @@
     "lanesForward": [
       {
         "icon": "straight_left",
-        "label": "直走/左轉"
+        "label": "直走 / 左轉"
       },
       {
         "icon": "straight",
@@ -19063,9 +19063,22 @@
       {
         "icon": "straight",
         "label": "直走"
+      },
+      {
+        "icon": "straight",
+        "label": "直走"
       }
     ],
-    "lanesBackward": [],
+    "lanesBackward": [
+      {
+        "icon": "straight",
+        "label": "直走"
+      },
+      {
+        "icon": "straight",
+        "label": "直走"
+      }
+    ],
     "highway": "residential",
     "oneway": true,
     "length": 72.88
@@ -20341,15 +20354,20 @@
     ],
     "lanesForward": [
       {
-        "icon": "right",
-        "label": "右轉"
-      },
-      {
-        "icon": "right",
-        "label": "右轉"
+        "icon": "left",
+        "label": "左轉"
       }
     ],
-    "lanesBackward": [],
+    "lanesBackward": [
+      {
+        "icon": "straight",
+        "label": "直走"
+      },
+      {
+        "icon": "straight",
+        "label": "直走"
+      }
+    ],
     "highway": "primary",
     "oneway": true,
     "length": 19.05
@@ -26317,12 +26335,8 @@
         "label": "直走"
       },
       {
-        "icon": "straight",
-        "label": "直走"
-      },
-      {
-        "icon": "straight",
-        "label": "直走"
+        "icon": "straight_right",
+        "label": "直走/右轉"
       }
     ],
     "lanesBackward": [],
@@ -33777,8 +33791,8 @@
     ],
     "lanesForward": [
       {
-        "icon": "left_right",
-        "label": "左轉 / 右轉"
+        "icon": "left",
+        "label": "左轉"
       }
     ],
     "lanesBackward": [],
@@ -40759,12 +40773,12 @@
     ],
     "lanesForward": [
       {
-        "icon": "straight_left",
-        "label": "直走/左轉"
-      },
-      {
         "icon": "straight",
         "label": "直走"
+      },
+      {
+        "icon": "straight_right",
+        "label": "直走/右轉"
       }
     ],
     "lanesBackward": [],
@@ -87404,15 +87418,24 @@
     ],
     "lanesForward": [
       {
-        "icon": "straight",
-        "label": "直走"
+        "icon": "straight_left",
+        "label": "直走 / 左轉"
       },
       {
-        "icon": "straight_right",
-        "label": "直走 / 右轉"
+        "icon": "straight",
+        "label": "直走"
       }
     ],
-    "lanesBackward": [],
+    "lanesBackward": [
+      {
+        "icon": "straight_left",
+        "label": "直走/左轉"
+      },
+      {
+        "icon": "straight",
+        "label": "直走"
+      }
+    ],
     "highway": "secondary",
     "oneway": true,
     "length": 18.73
@@ -90789,15 +90812,20 @@
         "label": "直走"
       },
       {
-        "icon": "straight",
-        "label": "直走"
-      },
-      {
         "icon": "straight_right",
         "label": "直走 / 右轉"
       }
     ],
-    "lanesBackward": [],
+    "lanesBackward": [
+      {
+        "icon": "straight",
+        "label": "直走"
+      },
+      {
+        "icon": "straight",
+        "label": "直走"
+      }
+    ],
     "highway": "primary",
     "oneway": true,
     "length": 79.12
@@ -120351,8 +120379,8 @@
         "label": "直走"
       },
       {
-        "icon": "straight_right",
-        "label": "直走 / 右轉"
+        "icon": "straight",
+        "label": "直走"
       }
     ],
     "lanesBackward": [
@@ -125350,7 +125378,7 @@
     "length": 82.77
   },
   {
-    "id": "road_2806",
+    "id": "road_2806_a",
     "name": "宋玉生廣場行車天橋 Alameda Dr. Carlos d'Assumpção",
     "path": [
       [
@@ -125362,20 +125390,44 @@
         113.54977230000001
       ],
       [
+        22.191227270112297,
+        113.55010617628291
+      ]
+    ],
+    "lanesForward": [
+      {
+        "icon": "straight",
+        "label": "直走"
+      }
+    ],
+    "lanesBackward": [],
+    "highway": "secondary",
+    "oneway": true,
+    "length": 96.41
+  },
+  {
+    "id": "road_2806_b",
+    "name": "宋玉生廣場行車天橋 Alameda Dr. Carlos d'Assumpção",
+    "path": [
+      [
+        22.191227270112297,
+        113.55010617628291
+      ],
+      [
         22.1903006,
         113.55051460000001
       ]
     ],
     "lanesForward": [
       {
-        "icon": "straight_left",
-        "label": "直走 / 左轉"
+        "icon": "straight",
+        "label": "直走"
       }
     ],
     "lanesBackward": [],
     "highway": "secondary",
     "oneway": true,
-    "length": 207.7
+    "length": 111.29
   },
   {
     "id": "road_2807",
@@ -145573,8 +145625,8 @@
         "label": "直走"
       },
       {
-        "icon": "straight_right",
-        "label": "直走 / 右轉"
+        "icon": "straight",
+        "label": "直走"
       }
     ],
     "lanesBackward": [
