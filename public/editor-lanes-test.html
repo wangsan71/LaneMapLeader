@@ -63,9 +63,9 @@
 </div>
 
 <script>
-  // 模擬 editor 的 ICON_LIST / ICON_LABEL
-  const ICON_LIST=['straight','left','right','straight_left','straight_right','left_right','straight_left_right','u_turn','uturn_left','uturn_right','slight_left','slight_right','merge_left','merge_right'];
-  const ICON_LABEL={straight:'直走',left:'左轉',right:'右轉',straight_left:'直走/左轉',straight_right:'直走/右轉',left_right:'左轉/右轉',straight_left_right:'直走/左轉/右轉',u_turn:'迴轉',uturn_left:'左向迴轉',uturn_right:'右向迴轉',slight_left:'左前方',slight_right:'右前方',merge_left:'靠左',merge_right:'靠右'};
+  // 模擬 editor 的 ICON_LIST / ICON_LABEL（與 editor.html 對齊）
+  const ICON_LIST=['straight','left','right','straight_left','straight_right','left_right','straight_left_right','u_turn','uturn_left','uturn_right','slight_left','slight_right','merge_left','merge_right','keep_left_down','keep_right_down','keep_both_sides','roundabout','bus_lane','no_left','no_right','no_u_turn'];
+  const ICON_LABEL={straight:'直走',left:'左轉',right:'右轉',straight_left:'直走/左轉',straight_right:'直走/右轉',left_right:'左轉/右轉',straight_left_right:'直走/左轉/右轉',u_turn:'迴轉',uturn_left:'左向迴轉',uturn_right:'右向迴轉',slight_left:'左前方',slight_right:'右前方',merge_left:'靠左',merge_right:'靠右',keep_left_down:'左下繞障',keep_right_down:'右下繞障',keep_both_sides:'左右分流',roundabout:'環形',bus_lane:'巴士專道',no_left:'禁左轉',no_right:'禁右轉',no_u_turn:'禁迴轉'};
 
   function laneIconMarkup(icon){return TRAFFIC_ICON_SVGS[icon]||TRAFFIC_ICON_SVGS.straight;}
 
@@ -78,7 +78,7 @@
   ICON_LIST.forEach(ic => {
     const cell = document.createElement('div');
     cell.style.cssText = 'background:#f8f9fa;border-radius:6px;padding:4px;text-align:center';
-    cell.innerHTML = `<div style="width:32px;height:32px;margin:0 auto">${laneIconMarkup(ic)}</div><div style="font-size:10px;color:#5f6368;margin-top:2px">${ic}</div>`;
+    cell.innerHTML = `<div style="width:32px;height:32px;margin:0 auto">${laneIconMarkup(ic)}</div><div style="font-size:10px;color:#5f6368;margin-top:2px">${ICON_LABEL[ic]||ic}</div>`;
     all.appendChild(cell);
   });
 </script>

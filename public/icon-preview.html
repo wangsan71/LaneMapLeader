@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>車道使用標誌 預覽 (澳門交通標誌標線設置指引 201~214)</title>
+  <title>車道使用標誌 預覽 (澳門交通標誌標線設置指引 201~213)</title>
   <script src="./traffic-icons.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -45,10 +45,13 @@
 </head>
 <body>
   <h1>澳門道路交通標誌標線設置指引 (2025.02.27) — 附錄 A 應遵標誌</h1>
-  <h2>圖號 201~214（強制方向）+ 補充圖標 (U-turn / slight / merge)。規範要求：藍底白箭頭、圓形 1000mm。</h2>
+  <h2>圖號 201~213（強制方向）+ 補充圖標 (U-turn / slight / merge)。規範要求：藍底白箭頭、圓形 1000mm。</h2>
 
-  <div class="section-title">PDF 附錄 A 圖號 201~214</div>
+  <div class="section-title">PDF 附錄 A 圖號 201~213</div>
   <div class="grid" id="official"></div>
+
+  <div class="section-title">補充圖標 (215~217：禁制)</div>
+  <div class="grid" id="extra"></div>
 
   <div class="section-title">業務用 key (與 editor ICON_LIST 對齊)</div>
   <div class="grid" id="business"></div>
@@ -68,7 +71,12 @@
       { id: '211', name: '左右分流', ref: '必須繞過' },
       { id: '212', name: '環形', ref: '圓形地' },
       { id: '213', name: '巴士專道', ref: '公共運輸' },
-      { id: '214', name: '電單車專道', ref: '電單車' },
+    ];
+
+    const extra = [
+      { id: '215', name: '禁左轉', ref: '禁制' },
+      { id: '216', name: '禁右轉', ref: '禁制' },
+      { id: '217', name: '禁迴轉', ref: '禁制' },
     ];
 
     const business = [
@@ -86,6 +94,14 @@
       { id: 'slight_right', name: '右前方', ref: '= 210 變體' },
       { id: 'merge_left', name: '靠左', ref: '= 209' },
       { id: 'merge_right', name: '靠右', ref: '= 210' },
+      { id: 'keep_left_down', name: '左下繞障', ref: '= 209' },
+      { id: 'keep_right_down', name: '右下繞障', ref: '= 210' },
+      { id: 'keep_both_sides', name: '左右分流', ref: '= 211' },
+      { id: 'roundabout', name: '環形', ref: '= 212' },
+      { id: 'bus_lane', name: '巴士專道', ref: '= 213' },
+      { id: 'no_left', name: '禁左轉', ref: '= 215' },
+      { id: 'no_right', name: '禁右轉', ref: '= 216' },
+      { id: 'no_u_turn', name: '禁迴轉', ref: '= 217' },
     ];
 
     function render(target, list) {
@@ -103,6 +119,7 @@
       });
     }
     render('official', official);
+    render('extra', extra);
     render('business', business);
   </script>
 </body>

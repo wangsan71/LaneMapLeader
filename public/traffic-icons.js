@@ -17,7 +17,11 @@
      * 211 必須繞過安全島或障礙物：左右分流
      * 212 環形應遵方向
      * 213 公共運輸車輛專用車道
-     * 214 電單車專用車道
+     *
+     * 補充圖標（自製業務用）：
+     * 215 禁制：左轉
+     * 216 禁制：右轉
+     * 217 禁制：迴轉
      */
 
     const blue = '#1E40AF';
@@ -74,26 +78,30 @@
 
     /**
      * 207 可選擇之應遵方向：左或直行
-     * 直行軸內移至 x=54，左轉箭頭向內靠
+     * 用戶在 SVG 編輯器手動調整後的版本：
+     * 直行軸加長 (h=49)，頭底 29，分支靠中間 (y=50, 頭尖 x=11.43)。
+     * 對應 public/207.svg（834 viewBox 視覺等價）。
      */
     const straightLeft = `
       ${ring}
-      <rect x="48" y="38" width="${SHAFT}" height="40" fill="${white}"/>
-      <polygon points="54,24 39,42 69,42" fill="${white}"/>
-      <path d="M54 58 L44 58" fill="none" stroke="${white}" stroke-width="${SHAFT}" stroke-linecap="butt" stroke-linejoin="round"/>
-      <polygon points="27,58 43,44 43,72" fill="${white}"/>
+      <rect x="50" y="33" width="10" height="49" fill="${white}"/>
+      <polygon points="55,15 40.41,36.88 69.49,36.88" fill="${white}"/>
+      <path d="M50 50 L30.25 50" fill="none" stroke="${white}" stroke-width="9.29" stroke-linecap="butt" stroke-linejoin="round"/>
+      <polygon points="11.43,50 30.20,39 30.20,61" fill="${white}"/>
     `;
 
     /**
      * 208 可選擇之應遵方向：直行或右
-     * 直行軸內移至 x=46，右轉箭頭向內靠
+     * 用戶在 SVG 編輯器手動調整後的版本。
+     * 直行軸高度跟 207 對齊 (h=49)；頭底 28，分支靠中間 (y=50, 頭尖 x=88.42)。
+     * 對應 public/208.svg。
      */
     const straightRight = `
       ${ring}
-      <rect x="40" y="38" width="${SHAFT}" height="40" fill="${white}"/>
-      <polygon points="46,24 31,42 61,42" fill="${white}"/>
-      <path d="M46 58 L56 58" fill="none" stroke="${white}" stroke-width="${SHAFT}" stroke-linecap="butt" stroke-linejoin="round"/>
-      <polygon points="73,58 57,44 57,72" fill="${white}"/>
+      <rect x="40" y="33" width="10" height="49" fill="${white}"/>
+      <polygon points="45,13.17 30.93,35.15 59.07,35.15" fill="${white}"/>
+      <path d="M50 50 L66.47 50" fill="none" stroke="${white}" stroke-width="10" stroke-linecap="butt" stroke-linejoin="round"/>
+      <polygon points="88.42,50 66.44,39 66.44,61" fill="${white}"/>
     `;
 
     const keepLeftDown = `
@@ -155,17 +163,6 @@
       <circle cx="66" cy="66" r="7" fill="${blue}" stroke="${white}" stroke-width="4"/>
     `;
 
-    const motorcycleLane = `
-      ${ring}
-      <circle cx="32" cy="67" r="10" fill="none" stroke="${white}" stroke-width="5"/>
-      <circle cx="68" cy="67" r="10" fill="none" stroke="${white}" stroke-width="5"/>
-      <path d="M32 67 L45 54 L56 67 L68 67" fill="none" stroke="${white}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M45 54 L52 43 L62 49" fill="none" stroke="${white}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M52 43 L42 39" fill="none" stroke="${white}" stroke-width="5" stroke-linecap="round"/>
-      <circle cx="50" cy="31" r="6" fill="${white}"/>
-      <path d="M50 37 L48 48 L40 55" fill="none" stroke="${white}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-    `;
-
     const straightLeftRight = `
       ${ring}
       <rect x="${50 - HALF_SHAFT}" y="38" width="${SHAFT}" height="40" fill="${white}"/>
@@ -204,6 +201,49 @@
       </g>
     `;
 
+    /**
+     * 禁制標誌外觀：紅圈白底 + 黑色箭頭 + 紅色對角線。
+     * 與 201-213 應遵標誌的藍底白箭頭區分。
+     */
+    const red = '#DC2626';
+    const black = '#1F2937';
+    const ringRed = `
+      <circle cx="50" cy="50" r="47" fill="#FFFFFF" stroke="${red}" stroke-width="6"/>
+    `;
+    const slash = `
+      <line x1="22" y1="22" x2="78" y2="78" stroke="${red}" stroke-width="7" stroke-linecap="round"/>
+    `;
+
+    /**
+     * 215 禁制：左轉
+     */
+    const noLeft = `
+      ${ringRed}
+      <rect x="34" y="${50 - HALF_SHAFT}" width="42" height="${SHAFT}" fill="${black}"/>
+      <polygon points="22,50 42,32 42,68" fill="${black}"/>
+      ${slash}
+    `;
+
+    /**
+     * 216 禁制：右轉
+     */
+    const noRight = `
+      ${ringRed}
+      <rect x="24" y="${50 - HALF_SHAFT}" width="42" height="${SHAFT}" fill="${black}"/>
+      <polygon points="78,50 58,32 58,68" fill="${black}"/>
+      ${slash}
+    `;
+
+    /**
+     * 217 禁制：迴轉
+     */
+    const noUTurn = `
+      ${ringRed}
+      <path d="M68 76 L68 50 A18 18 0 0 0 32 50 L32 64" fill="none" stroke="${black}" stroke-width="${SHAFT}" stroke-linecap="round" stroke-linejoin="round"/>
+      <polygon points="32,80 16,60 48,60" fill="${black}"/>
+      ${slash}
+    `;
+
     const icons = {
         // 澳門應遵標誌圖號
         '201': arrowLeft,
@@ -219,7 +259,11 @@
         '211': keepBothSides,
         '212': roundabout,
         '213': busLane,
-        '214': motorcycleLane,
+
+        // 補充：禁制（215~217）
+        '215': noLeft,
+        '216': noRight,
+        '217': noUTurn,
 
         // 語義 key
         left: arrowLeft,
@@ -236,7 +280,11 @@
         keep_both_sides: keepBothSides,
         roundabout,
         bus_lane: busLane,
-        motorcycle_lane: motorcycleLane,
+
+        // 禁制（語義）
+        no_left: noLeft,
+        no_right: noRight,
+        no_u_turn: noUTurn,
 
         // 保留原始 API key
         u_turn: uTurn,
