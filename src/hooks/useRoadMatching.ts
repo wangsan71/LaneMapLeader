@@ -3,7 +3,7 @@ import type { Road, RoadMatch } from '../types/roads';
 import { findNearestMatchingRoad, getDirection } from '../utils/lanes';
 import { getRoads } from '../services/roads';
 
-const MAX_DISTANCE = 180;
+const MAX_DISTANCE = 80;
 const MAX_HEADING_DIFFERENCE = 20;
 
 export function useRoadMatching() {
