@@ -50,11 +50,9 @@ function AppContent() {
   const [roadsError, setRoadsError] = useState<string | null>(null);
   const [selectedOrigin, setSelectedOrigin] = useState<NavPoint | null>(null);
   const [selectedDest, setSelectedDest] = useState<NavPoint | null>(null);
-  const [usesGpsOrigin, setUsesGpsOrigin] = useState(false);
   const [mapClickMode, setMapClickMode] = useState<'origin' | 'dest' | null>(null);
   const [routePreference, setRoutePreference] = useState<RoutePreference>('balanced');
   const [monitorMode, setMonitorMode] = useState(false);
-  const [gpsFollowMode, setGpsFollowMode] = useState(false);
   const [showRoads, setShowRoads] = useState(true);
 
   // Load road data
@@ -99,7 +97,10 @@ function AppContent() {
   }, [position, orientation]);
 
   const isDrivingMode = ctx.state === 'navigating' || monitorMode;
-  const isHeadUpMode = isDrivingMode || gpsFollowMode;
+  // Head-up camera follow is tied to driving/monitoring only. A plain
+  // "locate" centers the map once (see below) instead of gluing the map to
+  // every GPS fix, which would fight route-planning map clicks.
+  const isHeadUpMode = isDrivingMode;
 
   // Mirror orientation.correctedHeading into a ref so the head-up camera
   // follow effect can read the latest heading without re-running on every
@@ -109,6 +110,13 @@ function AppContent() {
   useEffect(() => {
     correctedHeadingRef.current = orientation.correctedHeading;
   }, [orientation.correctedHeading]);
+
+  // Set when the user manually clears the origin so the auto-origin effect
+  // below does not immediately re-fill it from GPS ("keep resetting my
+  // origin" annoyance). Reset when a fresh planning session starts.
+  const originClearedRef = React.useRef(false);
+  // "Locate" centers the map on the GPS fix once per locate press.
+  const locateCenteredRef = React.useRef(false);
 
   // Follow and center the GPS in head-up mode while navigating or monitoring.
   const prevFollowRef = React.useRef<{ lat: number; lng: number } | null>(null);
@@ -152,6 +160,18 @@ function AppContent() {
     }
   }, [isHeadUpMode, mapRef]);
 
+  // Center the map on the GPS position once shortly after "locate" is
+  // pressed, without following every subsequent fix.
+  useEffect(() => {
+    if (!isGpsActive || isDrivingMode || !position || !mapRef.current) return;
+    if (locateCenteredRef.current) return;
+    locateCenteredRef.current = true;
+    mapRef.current.getMap().easeTo({
+      center: [position.lng, position.lat],
+      duration: 500,
+    });
+  }, [isGpsActive, position, isDrivingMode, mapRef]);
+
   // Update road matching
   useEffect(() => {
     if (!position || !hasRoads()) return;
@@ -170,33 +190,21 @@ function AppContent() {
 
   const handleSearchSelect = useCallback(
     (lat: number, lng: number, name: string) => {
-    const point: NavPoint = { lat, lng, name: name.split(',')[0] };
-      // Refresh an automatic origin from the latest GPS fix whenever the
-      // destination changes. Explicitly selected origins remain unchanged.
-      if ((!selectedOrigin || usesGpsOrigin) && position) {
-        const gpsOrigin: NavPoint = {
-          lat: position.lat,
-          lng: position.lng,
-          name: t('app.currentLocation'),
-        };
-        setSelectedOrigin(gpsOrigin);
-        setUsesGpsOrigin(true);
-        setOrigin(gpsOrigin);
+      const point: NavPoint = { lat, lng, name: name.split(',')[0] };
+      // The selected place is the destination. If no origin exists yet, the
+      // auto-origin effect snapshots the current GPS position as the origin
+      // exactly once — it is never re-snapshotted on later destination picks.
+      // Only when there is neither an origin nor a GPS fix do we fall back to
+      // treating the first selection as the origin.
+      if (selectedOrigin || position) {
         setSelectedDest(point);
         setDestination(point);
         return;
       }
-      if (selectedOrigin) {
-        setSelectedDest(point);
-        setDestination(point);
-        return;
-      }
-      // No origin and no GPS: fall back to using the first selection as origin.
       setSelectedOrigin(point);
-      setUsesGpsOrigin(false);
       setOrigin(point);
     },
-    [selectedOrigin, usesGpsOrigin, position, setOrigin, setDestination, t]
+    [selectedOrigin, position, setOrigin, setDestination]
   );
 
   const handleMapClick = useCallback(
@@ -208,19 +216,19 @@ function AppContent() {
       };
       if (mapClickMode === 'origin') {
         setSelectedOrigin(point);
-        setUsesGpsOrigin(false);
         setOrigin(point);
         setMapClickMode(null);
       } else if (mapClickMode === 'dest') {
-        // If no origin has been set yet, use the current GPS position as origin.
-        if ((!selectedOrigin || usesGpsOrigin) && position) {
+        // If no origin has been set yet, snapshot the current GPS position as
+        // the origin once. (The auto-origin effect covers the case where the
+        // GPS fix arrives only after this click.)
+        if (!selectedOrigin && position) {
           const gpsOrigin: NavPoint = {
             lat: position.lat,
             lng: position.lng,
             name: t('app.currentLocation'),
           };
           setSelectedOrigin(gpsOrigin);
-          setUsesGpsOrigin(true);
           setOrigin(gpsOrigin);
         }
         setSelectedDest(point);
@@ -228,7 +236,7 @@ function AppContent() {
         setMapClickMode(null);
       }
     },
-    [mapClickMode, selectedOrigin, usesGpsOrigin, position, setOrigin, setDestination, t]
+    [mapClickMode, selectedOrigin, position, setOrigin, setDestination, t]
   );
 
   const handlePointButtonClick = useCallback(
@@ -242,8 +250,10 @@ function AppContent() {
       clearRoutes();
       if (pointType === 'origin') {
         setSelectedOrigin(null);
-        setUsesGpsOrigin(false);
         setOrigin(null);
+        // Remember the manual clear so the auto-origin effect does not
+        // immediately re-fill the origin from GPS.
+        originClearedRef.current = true;
       } else {
         setSelectedDest(null);
         setDestination(null);
@@ -263,6 +273,21 @@ function AppContent() {
       );
     }
   }, [selectedOrigin, selectedDest, calculateRoute]);
+
+  // If a destination has been picked but no origin exists yet (e.g. the GPS
+  // fix arrived only after the map click), snapshot the current position as
+  // the origin once. It is never re-snapshotted afterwards, and the ref
+  // guard prevents re-filling right after the user manually cleared it.
+  useEffect(() => {
+    if (!position || !selectedDest || selectedOrigin || originClearedRef.current) return;
+    const gpsOrigin: NavPoint = {
+      lat: position.lat,
+      lng: position.lng,
+      name: t('app.currentLocation'),
+    };
+    setSelectedOrigin(gpsOrigin);
+    setOrigin(gpsOrigin);
+  }, [position, selectedDest, selectedOrigin, setOrigin, t]);
 
   const rankedRoutes = useMemo(
     () => rankRoutes(routes, routePreference),
@@ -285,15 +310,14 @@ function AppContent() {
   const handleStartNavigation = useCallback(() => {
     startNavigation();
     if (!isGpsActive) startGps();
-    setGpsFollowMode(true);
     void orientation.start();
   }, [startNavigation, isGpsActive, orientation, startGps]);
 
   const handleCancelRoute = useCallback(() => {
     setSelectedOrigin(null);
     setSelectedDest(null);
-    setUsesGpsOrigin(false);
     setMapClickMode(null);
+    originClearedRef.current = false;
     clearRoutes();
     stopNavigation();
     dispatch({ type: 'RESET' });
@@ -302,15 +326,14 @@ function AppContent() {
   const handleLocate = useCallback(() => {
     if (isGpsActive) {
       setMonitorMode(false);
-      setGpsFollowMode(false);
       stopGps();
     } else {
       // Tapping "locate" is a passive action — drop any active monitor mode
       // so we don't keep rendering the driving-style LaneCard while the user
       // is just checking their position.
       setMonitorMode(false);
+      locateCenteredRef.current = false;
       startGps();
-      setGpsFollowMode(true);
       void orientation.start();
     }
   }, [isGpsActive, orientation, startGps, stopGps]);
@@ -320,7 +343,6 @@ function AppContent() {
       const next = !enabled;
       if (next) {
         if (!isGpsActive) startGps();
-        setGpsFollowMode(true);
         void orientation.start();
       }
       return next;
