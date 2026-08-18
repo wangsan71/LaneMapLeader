@@ -25,6 +25,13 @@ import type { RoutePreference } from './types/routing';
 import { rankRoutes } from './utils/routePreferences';
 import { useT } from './i18n';
 
+// "Locate" re-centers the map on the first GPS fix, then again only after
+// the user has been stationary for this long (ms).
+const LOCATE_IDLE_MS = 3000;
+// Movement speed (m/s) above which the user is considered "moving" and the
+// map is left alone while locating.
+const LOCATE_MOVE_SPEED = 1.0;
+
 function AppContent() {
   const { state: ctx, dispatch, setOrigin, setDestination, setRouteData } =
     useNavigationContext();
@@ -115,8 +122,10 @@ function AppContent() {
   // below does not immediately re-fill it from GPS ("keep resetting my
   // origin" annoyance). Reset when a fresh planning session starts.
   const originClearedRef = React.useRef(false);
-  // "Locate" centers the map on the GPS fix once per locate press.
+  // "Locate" centers the map on the GPS fix once per locate press, then
+  // re-centers only after the user has been stationary for a while.
   const locateCenteredRef = React.useRef(false);
+  const lastLocateMoveAtRef = React.useRef(0);
 
   // Follow and center the GPS in head-up mode while navigating or monitoring.
   const prevFollowRef = React.useRef<{ lat: number; lng: number } | null>(null);
@@ -160,16 +169,31 @@ function AppContent() {
     }
   }, [isHeadUpMode, mapRef]);
 
-  // Center the map on the GPS position once shortly after "locate" is
-  // pressed, without following every subsequent fix.
+  // Re-center the map on the GPS position: immediately on the first fix, and
+  // again only after the user has been stationary for LOCATE_IDLE_MS. While
+  // moving (or in driving/monitor mode) the map is left alone so the user
+  // can pan/click freely.
   useEffect(() => {
     if (!isGpsActive || isDrivingMode || !position || !mapRef.current) return;
-    if (locateCenteredRef.current) return;
-    locateCenteredRef.current = true;
-    mapRef.current.getMap().easeTo({
-      center: [position.lng, position.lat],
-      duration: 500,
-    });
+
+    const now = Date.now();
+    const speed = position.speed;
+    const isMoving = speed !== null && !isNaN(speed) && speed > LOCATE_MOVE_SPEED;
+    if (isMoving) {
+      lastLocateMoveAtRef.current = now;
+      locateCenteredRef.current = false;
+    }
+
+    const idleLongEnough =
+      lastLocateMoveAtRef.current === 0 ||
+      now - lastLocateMoveAtRef.current >= LOCATE_IDLE_MS;
+    if (idleLongEnough && !locateCenteredRef.current) {
+      locateCenteredRef.current = true;
+      mapRef.current.getMap().easeTo({
+        center: [position.lng, position.lat],
+        duration: 500,
+      });
+    }
   }, [isGpsActive, position, isDrivingMode, mapRef]);
 
   // Update road matching
@@ -274,12 +298,17 @@ function AppContent() {
     }
   }, [selectedOrigin, selectedDest, calculateRoute]);
 
-  // If a destination has been picked but no origin exists yet (e.g. the GPS
-  // fix arrived only after the map click), snapshot the current position as
-  // the origin once. It is never re-snapshotted afterwards, and the ref
-  // guard prevents re-filling right after the user manually cleared it.
+  // If a destination has been picked but no origin exists yet, use the
+  // current GPS position as the origin. If there is no fix yet, start GPS so
+  // one arrives (e.g. the user clicked the map without tapping "locate"
+  // first). The origin is snapshotted once and never re-snapshotted, and the
+  // ref guard prevents re-filling right after the user manually cleared it.
   useEffect(() => {
-    if (!position || !selectedDest || selectedOrigin || originClearedRef.current) return;
+    if (!selectedDest || selectedOrigin || originClearedRef.current) return;
+    if (!position) {
+      if (!isGpsActive) startGps();
+      return;
+    }
     const gpsOrigin: NavPoint = {
       lat: position.lat,
       lng: position.lng,
@@ -287,7 +316,7 @@ function AppContent() {
     };
     setSelectedOrigin(gpsOrigin);
     setOrigin(gpsOrigin);
-  }, [position, selectedDest, selectedOrigin, setOrigin, t]);
+  }, [position, selectedDest, selectedOrigin, isGpsActive, startGps, setOrigin, t]);
 
   const rankedRoutes = useMemo(
     () => rankRoutes(routes, routePreference),
@@ -333,6 +362,7 @@ function AppContent() {
       // is just checking their position.
       setMonitorMode(false);
       locateCenteredRef.current = false;
+      lastLocateMoveAtRef.current = 0;
       startGps();
       void orientation.start();
     }
