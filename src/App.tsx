@@ -514,10 +514,11 @@ function AppContent() {
         />
       )}
 
-      {/* Speed panel - always visible when GPS active.
-          Lift it above the trip-summary pill while navigating so it does
-          not overlap the bottom bar. */}
-      {isGpsActive && position && ctx.state !== 'navigating' && (
+      {/* Speed panel - visible while GPS is active, but hidden while the
+          route is ready (RoutePanel occupies the bottom and the speed pill
+          would cover its confirm button) and while navigating (the
+          trip-summary pill sits at the bottom). */}
+      {isGpsActive && position && ctx.state !== 'navigating' && ctx.state !== 'ready' && (
         <div
           className={`absolute z-40 ${isDrivingMode ? 'top-[calc(env(safe-area-inset-top)+1rem)] left-1/2 -translate-x-1/2' : 'left-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)]'}`}
         >
