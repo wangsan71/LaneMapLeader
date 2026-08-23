@@ -5,8 +5,9 @@ import {
   findNearestMatchingRoad,
   getDirection,
   roadHeadingDifference,
+  snapToRoad,
 } from './lanes';
-import type { Road } from '../types/roads';
+import type { Road, RoadMatch } from '../types/roads';
 
 describe('lanes utils', () => {
   describe('roadBearing', () => {
@@ -258,6 +259,42 @@ describe('lanes utils', () => {
       };
       expect(roadHeadingDifference(reversedMatch, 200)).toBeCloseTo(20);
       expect(roadHeadingDifference(reversedMatch, 0)).toBeCloseTo(180);
+    });
+  });
+
+  describe('snapToRoad', () => {
+    // Road path coordinates are [lat, lng]: a north-south line at lng 0.
+    const road: Road = {
+      id: 'snap-road',
+      name: 'Snap Road',
+      path: [
+        [0, 0],
+        [0.002, 0],
+      ],
+      lanesForward: [],
+      lanesBackward: [],
+      highway: 'primary',
+      oneway: false,
+      length: 200,
+    };
+    const match: RoadMatch = { road, segmentIndex: 0, distance: 100 };
+
+    it('projects a point beside the road onto the segment', () => {
+      // ~100 m east of the road (0.0009° lng), halfway up (lat 0.001).
+      const snapped = snapToRoad(0.001, 0.0009, match);
+      expect(snapped.lat).toBeCloseTo(0.001, 6);
+      expect(snapped.lng).toBeCloseTo(0, 6);
+    });
+
+    it('clamps to the segment endpoint beyond the road', () => {
+      const snapped = snapToRoad(0.005, 0.0005, match);
+      expect(snapped.lat).toBeCloseTo(0.002, 6);
+      expect(snapped.lng).toBeCloseTo(0, 6);
+    });
+
+    it('returns the raw point when the segment is missing', () => {
+      const badMatch: RoadMatch = { road: { ...road, path: [[0, 0]] }, segmentIndex: 0, distance: 5 };
+      expect(snapToRoad(0.001, 0.0009, badMatch)).toEqual({ lat: 0.001, lng: 0.0009 });
     });
   });
 });

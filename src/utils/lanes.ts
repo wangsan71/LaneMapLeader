@@ -88,6 +88,40 @@ export function getDirection(
   return diff <= 90 ? 'forward' : 'backward';
 }
 
+/**
+ * Project a GPS point onto the matched road segment, "locking" the position
+ * onto the road so GPS noise does not push the marker to other places.
+ * Uses a latitude-scaled planar projection, consistent with the rest of the
+ * matching code. Falls back to the raw point when the segment is missing.
+ */
+export function snapToRoad(
+  lat: number,
+  lng: number,
+  match: RoadMatch
+): { lat: number; lng: number } {
+  const p1 = match.road.path[match.segmentIndex];
+  const p2 = match.road.path[match.segmentIndex + 1];
+  if (!p1 || !p2) return { lat, lng };
+
+  const [lat1, lng1] = p1;
+  const [lat2, lng2] = p2;
+  const scale = Math.cos((lat1 * Math.PI) / 180);
+  const dx = (lng2 - lng1) * scale;
+  const dy = lat2 - lat1;
+  const px = (lng - lng1) * scale;
+  const py = lat - lat1;
+  const lengthSquared = dx * dx + dy * dy;
+  const t =
+    lengthSquared === 0
+      ? 0
+      : Math.max(0, Math.min(1, (px * dx + py * dy) / lengthSquared));
+
+  return {
+    lat: lat1 + (lat2 - lat1) * t,
+    lng: lng1 + (lng2 - lng1) * t,
+  };
+}
+
 export function roadHeadingDifference(match: RoadMatch, heading: number): number {
   let rb = matchedSegmentBearing(match);
 

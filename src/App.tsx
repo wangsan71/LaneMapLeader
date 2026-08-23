@@ -51,7 +51,8 @@ function AppContent() {
     useGeolocation({ throttleMs: 500 });
 
   const orientation = useOrientation();
-  const { match: roadMatch, currentRoad, direction, update: updateRoadMatch } = useRoadMatching();
+  const { match: roadMatch, currentRoad, direction, update: updateRoadMatch, snap: snapPosition } =
+    useRoadMatching();
   const {
     loading: routingLoading,
     error: routingError,
@@ -143,10 +144,17 @@ function AppContent() {
   const lastRerouteAtRef = React.useRef(0);
   const offRouteCountRef = React.useRef(0);
 
+  // Position locked onto the current matched road when the match is close
+  // enough, so GPS noise does not push the marker/camera to other places.
+  const snappedPosition = React.useMemo(
+    () => (position ? snapPosition(position.lat, position.lng) : null),
+    [position, snapPosition]
+  );
+
   // Follow and center the GPS in head-up mode while navigating or monitoring.
   const prevFollowRef = React.useRef<{ lat: number; lng: number } | null>(null);
   useEffect(() => {
-    if (!position || !mapRef.current) return;
+    if (!position || !snappedPosition || !mapRef.current) return;
     const map = mapRef.current.getMap();
 
     if (isHeadUpMode) {
@@ -157,23 +165,23 @@ function AppContent() {
         heading = correctedHeadingRef.current;
       } else if (prevFollowRef.current) {
         const prev = prevFollowRef.current;
-        const moved = calcDistance(prev.lat, prev.lng, position.lat, position.lng);
+        const moved = calcDistance(prev.lat, prev.lng, snappedPosition.lat, snappedPosition.lng);
         if (moved > 3) {
-          heading = calcBearing(prev.lat, prev.lng, position.lat, position.lng);
+          heading = calcBearing(prev.lat, prev.lng, snappedPosition.lat, snappedPosition.lng);
         } else {
           heading = map.getBearing();
         }
       }
 
       map.easeTo({
-        center: [position.lng, position.lat],
+        center: [snappedPosition.lng, snappedPosition.lat],
         bearing: heading,
         pitch: 0,
         duration: 300,
       });
-      prevFollowRef.current = { lat: position.lat, lng: position.lng };
+      prevFollowRef.current = { lat: snappedPosition.lat, lng: snappedPosition.lng };
     }
-  }, [position, isHeadUpMode, mapRef]);
+  }, [position, snappedPosition, isHeadUpMode, mapRef]);
 
   // Reset camera rotation when leaving navigation mode.
   useEffect(() => {
@@ -234,10 +242,12 @@ function AppContent() {
   // preference. Cooldown + consecutive-check guards prevent loops and
   // glitch-triggered re-routes.
   useEffect(() => {
-    if (ctx.state !== 'navigating' || !position || !ctx.route || !ctx.destination) return;
+    if (ctx.state !== 'navigating' || !position || !snappedPosition || !ctx.route || !ctx.destination) return;
     if (reroutingRef.current) return;
 
-    const dist = distanceToRoute(position.lat, position.lng, ctx.route);
+    // Use the road-locked position so ordinary GPS jitter (which the snap
+    // absorbs) does not trigger false re-routes.
+    const dist = distanceToRoute(snappedPosition.lat, snappedPosition.lng, ctx.route);
     if (dist > OFF_ROUTE_THRESHOLD) {
       offRouteCountRef.current += 1;
     } else {
@@ -268,7 +278,7 @@ function AppContent() {
           setIsRerouting(false);
         });
     }
-  }, [ctx.state, position, ctx.route, ctx.destination, routePreference, fetchRoutes, reroute]);
+  }, [ctx.state, position, snappedPosition, ctx.route, ctx.destination, routePreference, fetchRoutes, reroute]);
 
   const handleSearchSelect = useCallback(
     (lat: number, lng: number, name: string) => {
@@ -453,7 +463,7 @@ function AppContent() {
           routes={ctx.state === 'ready' ? rankedRoutes : []}
           navigationState={ctx.state}
           currentStepIndex={ctx.currentStepIndex}
-          gpsPosition={ctx.gpsPosition}
+          gpsPosition={snappedPosition}
         />
         <CurrentRoadLayer road={currentRoad} direction={direction} />
 
@@ -477,11 +487,11 @@ function AppContent() {
           />
         )}
 
-        {/* GPS marker */}
-        {position && (
+        {/* GPS marker - locked to the current road when a close match exists */}
+        {position && snappedPosition && (
           <GPSMarker
-            lat={position.lat}
-            lng={position.lng}
+            lat={snappedPosition.lat}
+            lng={snappedPosition.lng}
             heading={position.heading}
           />
         )}
