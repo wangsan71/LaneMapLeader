@@ -1,5 +1,5 @@
-import type { OSRMStep } from '../types/routing';
-import { distance as calcDistance } from './geo';
+import type { OSRMRoute, OSRMStep } from '../types/routing';
+import { distance as calcDistance, pointToSegmentDistance } from './geo';
 import { t } from '../i18n/core';
 
 export interface ParsedTurn {
@@ -99,4 +99,42 @@ export function getDistanceAlongStep(
   }
 
   return remaining;
+}
+
+/**
+ * Shortest distance (meters) from a GPS point to the route polyline. Used to
+ * detect when the user has deviated from the planned route so the app can
+ * re-route. Returns 0 when there is no usable geometry.
+ */
+export function distanceToRoute(lat: number, lng: number, route: OSRMRoute): number {
+  const coords = routeCoordinates(route);
+  if (coords.length < 2) return 0;
+
+  let min = Infinity;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const [startLng, startLat] = coords[i];
+    const [endLng, endLat] = coords[i + 1];
+    const d = pointToSegmentDistance(lat, lng, startLat, startLng, endLat, endLng);
+    if (d < min) min = d;
+  }
+  return min;
+}
+
+/** Collect route polyline coordinates ([lng, lat]) from geometry or steps. */
+function routeCoordinates(route: OSRMRoute): [number, number][] {
+  const geometry = route.geometry?.coordinates as [number, number][] | undefined;
+  if (geometry && geometry.length >= 2) return geometry;
+
+  const out: [number, number][] = [];
+  for (const leg of route.legs) {
+    for (const step of leg.steps) {
+      const coords = step.geometry?.coordinates as [number, number][] | undefined;
+      if (!coords) continue;
+      for (const point of coords) {
+        const last = out[out.length - 1];
+        if (!last || last[0] !== point[0] || last[1] !== point[1]) out.push(point);
+      }
+    }
+  }
+  return out;
 }

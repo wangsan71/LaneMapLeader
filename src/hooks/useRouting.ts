@@ -8,6 +8,22 @@ export function useRouting() {
   const [error, setError] = useState<string | null>(null);
   const [routes, setRoutes] = useState<OSRMRoute[]>([]);
 
+  // Silent fetch: no loading/error state side effects. Used for auto re-routing
+  // during navigation, where the full-screen loading overlay would be wrong.
+  const fetchRoutes = useCallback(
+    async (
+      originLng: number,
+      originLat: number,
+      destLng: number,
+      destLat: number
+    ): Promise<OSRMRoute[] | null> => {
+      const data = await fetchRoute(originLng, originLat, destLng, destLat);
+      if (data.code !== 'Ok' || !data.routes.length) return null;
+      return data.routes;
+    },
+    []
+  );
+
   const calculateRoute = useCallback(
     async (
       originLng: number,
@@ -19,14 +35,14 @@ export function useRouting() {
       setError(null);
       setRoutes([]);
       try {
-        const data = await fetchRoute(originLng, originLat, destLng, destLat);
-        if (data.code !== 'Ok' || !data.routes.length) {
+        const result = await fetchRoutes(originLng, originLat, destLng, destLat);
+        if (!result) {
           setError(t('route.noRoute'));
           setRoutes([]);
           return null;
         }
-        setRoutes(data.routes);
-        return data.routes;
+        setRoutes(result);
+        return result;
       } catch (e) {
         const msg = e instanceof Error ? e.message : t('route.planFailed');
         setError(msg);
@@ -36,7 +52,7 @@ export function useRouting() {
         setLoading(false);
       }
     },
-    []
+    [fetchRoutes]
   );
 
   const clear = useCallback(() => {
@@ -44,5 +60,5 @@ export function useRouting() {
     setError(null);
   }, []);
 
-  return { loading, error, routes, calculateRoute, clear };
+  return { loading, error, routes, calculateRoute, fetchRoutes, clear };
 }

@@ -20,6 +20,7 @@ import { useNavigation } from './hooks/useNavigation';
 import { useMapRotation } from './hooks/useMapRotation';
 import { loadRoads, hasRoads } from './services/roads';
 import { bearing as calcBearing, distance as calcDistance } from './utils/geo';
+import { distanceToRoute } from './utils/navigation';
 import type { NavPoint } from './types/navigation';
 import type { RoutePreference } from './types/routing';
 import { rankRoutes } from './utils/routePreferences';
@@ -31,9 +32,17 @@ const LOCATE_IDLE_MS = 3000;
 // Movement speed (m/s) above which the user is considered "moving" and the
 // map is left alone while locating.
 const LOCATE_MOVE_SPEED = 1.0;
+// Auto re-route when the GPS position deviates this far (m) from the
+// navigation route.
+const OFF_ROUTE_THRESHOLD = 60;
+// Minimum delay between automatic re-routes.
+const REROUTE_COOLDOWN_MS = 10000;
+// Consecutive off-route GPS checks (500 ms apart) required before re-routing,
+// so a single glitchy fix does not trigger a re-route.
+const REROUTE_CONSECUTIVE = 3;
 
 function AppContent() {
-  const { state: ctx, dispatch, setOrigin, setDestination, setRouteData } =
+  const { state: ctx, dispatch, setOrigin, setDestination, setRouteData, reroute } =
     useNavigationContext();
 
   const t = useT();
@@ -48,6 +57,7 @@ function AppContent() {
     error: routingError,
     routes,
     calculateRoute,
+    fetchRoutes,
     clear: clearRoutes,
   } = useRouting();
   const { startNavigation, stopNavigation, checkProgress } = useNavigation();
@@ -61,6 +71,7 @@ function AppContent() {
   const [routePreference, setRoutePreference] = useState<RoutePreference>('balanced');
   const [monitorMode, setMonitorMode] = useState(false);
   const [showRoads, setShowRoads] = useState(true);
+  const [isRerouting, setIsRerouting] = useState(false);
 
   // Load road data
   useEffect(() => {
@@ -126,6 +137,11 @@ function AppContent() {
   // re-centers only after the user has been stationary for a while.
   const locateCenteredRef = React.useRef(false);
   const lastLocateMoveAtRef = React.useRef(0);
+  // Auto re-route guards: in-flight fetch, cooldown, and sustained
+  // off-route counter.
+  const reroutingRef = React.useRef(false);
+  const lastRerouteAtRef = React.useRef(0);
+  const offRouteCountRef = React.useRef(0);
 
   // Follow and center the GPS in head-up mode while navigating or monitoring.
   const prevFollowRef = React.useRef<{ lat: number; lng: number } | null>(null);
@@ -211,6 +227,48 @@ function AppContent() {
   useEffect(() => {
     if (ctx.state === 'navigating' && position) checkProgress();
   }, [ctx.state, position, checkProgress]);
+
+  // Auto re-route when the GPS position deviates from the navigation route:
+  // a sustained off-route distance beyond the threshold triggers a fresh
+  // route from the current position to the destination, ranked by the active
+  // preference. Cooldown + consecutive-check guards prevent loops and
+  // glitch-triggered re-routes.
+  useEffect(() => {
+    if (ctx.state !== 'navigating' || !position || !ctx.route || !ctx.destination) return;
+    if (reroutingRef.current) return;
+
+    const dist = distanceToRoute(position.lat, position.lng, ctx.route);
+    if (dist > OFF_ROUTE_THRESHOLD) {
+      offRouteCountRef.current += 1;
+    } else {
+      offRouteCountRef.current = 0;
+    }
+
+    const now = Date.now();
+    if (
+      offRouteCountRef.current >= REROUTE_CONSECUTIVE &&
+      now - lastRerouteAtRef.current >= REROUTE_COOLDOWN_MS
+    ) {
+      reroutingRef.current = true;
+      setIsRerouting(true);
+      fetchRoutes(position.lng, position.lat, ctx.destination.lng, ctx.destination.lat)
+        .then((newRoutes) => {
+          if (newRoutes && newRoutes.length) {
+            const ranked = rankRoutes(newRoutes, routePreference);
+            if (ranked[0]) {
+              reroute(ranked[0]);
+              lastRerouteAtRef.current = Date.now();
+              offRouteCountRef.current = 0;
+            }
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          reroutingRef.current = false;
+          setIsRerouting(false);
+        });
+    }
+  }, [ctx.state, position, ctx.route, ctx.destination, routePreference, fetchRoutes, reroute]);
 
   const handleSearchSelect = useCallback(
     (lat: number, lng: number, name: string) => {
@@ -485,6 +543,15 @@ function AppContent() {
 
       {/* Navigation overlay */}
       <NavigationOverlay />
+
+      {/* Auto re-route indicator */}
+      {isRerouting && (
+        <div className="absolute top-[calc(env(safe-area-inset-top)+5.5rem)] left-1/2 -translate-x-1/2 z-40">
+          <div className="bg-blue-600 text-white px-4 py-2 rounded-full text-sm font-medium shadow-lg whitespace-nowrap">
+            {t('nav.rerouting')}
+          </div>
+        </div>
+      )}
 
       {/* Lane card - visible when navigating and on a road */}
       {isDrivingMode && (

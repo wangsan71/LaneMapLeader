@@ -6,6 +6,7 @@ type Action =
   | { type: 'SET_ORIGIN'; payload: NavPoint | null }
   | { type: 'SET_DESTINATION'; payload: NavPoint | null }
   | { type: 'SET_ROUTE'; payload: OSRMRoute }
+  | { type: 'REROUTE'; payload: OSRMRoute }
   | { type: 'START_NAVIGATION' }
   | { type: 'STOP_NAVIGATION' }
   | { type: 'UPDATE_GPS'; payload: { lat: number; lng: number; heading: number | null } }
@@ -62,6 +63,18 @@ function reducer(state: NavigationState, action: Action): NavigationState {
         state: 'ready',
         hasArrived: false,
       };
+    case 'REROUTE':
+      // Replace the active route while staying in 'navigating' (unlike
+      // SET_ROUTE, which returns to the 'ready' planning state).
+      if (state.state !== 'navigating') return state;
+      return {
+        ...state,
+        route: action.payload,
+        currentStepIndex: 0,
+        remainingDistance: action.payload.distance,
+        remainingDuration: action.payload.duration,
+        hasArrived: false,
+      };
     case 'START_NAVIGATION':
       if (!state.route || !state.origin || !state.destination) return state;
       return { ...state, state: 'navigating', hasArrived: false };
@@ -115,6 +128,7 @@ interface NavigationContextType {
   setOrigin: (point: NavPoint | null) => void;
   setDestination: (point: NavPoint | null) => void;
   setRouteData: (route: OSRMRoute) => void;
+  reroute: (route: OSRMRoute) => void;
   startNavigation: () => void;
   stopNavigation: () => void;
   resetNavigation: () => void;
@@ -137,6 +151,10 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     (route: OSRMRoute) => dispatch({ type: 'SET_ROUTE', payload: route }),
     []
   );
+  const reroute = useCallback(
+    (route: OSRMRoute) => dispatch({ type: 'REROUTE', payload: route }),
+    []
+  );
   const startNavigation = useCallback(
     () => dispatch({ type: 'START_NAVIGATION' }),
     []
@@ -155,6 +173,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
         setOrigin,
         setDestination,
         setRouteData,
+        reroute,
         startNavigation,
         stopNavigation,
         resetNavigation,

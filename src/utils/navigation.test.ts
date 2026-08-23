@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { OSRMStep } from '../types/routing';
-import { getDistanceAlongStep } from './navigation';
+import type { OSRMRoute, OSRMStep } from '../types/routing';
+import { distanceToRoute, getDistanceAlongStep } from './navigation';
 
 function createStep(coordinates: [number, number][]): OSRMStep {
   return {
@@ -17,6 +17,17 @@ function createStep(coordinates: [number, number][]): OSRMStep {
       bearing_after: 90,
     },
     intersections: [],
+  };
+}
+
+function routeWithGeometry(coordinates: [number, number][]): OSRMRoute {
+  return {
+    distance: 0,
+    duration: 0,
+    geometry: { type: 'LineString', coordinates },
+    weight_name: 'routability',
+    weight: 0,
+    legs: [{ distance: 0, duration: 0, summary: '', weight: 0, steps: [] }],
   };
 }
 
@@ -37,5 +48,26 @@ describe('getDistanceAlongStep', () => {
     const step = createStep([[0, 0.001]]);
 
     expect(getDistanceAlongStep(step, { lat: 0, lng: 0 })).toBeCloseTo(111, 0);
+  });
+});
+
+describe('distanceToRoute', () => {
+  // Route geometry coordinates are [lng, lat]; the point is (lat, lng).
+  const eastWest = routeWithGeometry([[0, 0], [0.002, 0]]); // along the equator
+
+  it('returns ~0 when the point is on the route', () => {
+    expect(distanceToRoute(0, 0.001, eastWest)).toBeLessThan(1);
+  });
+
+  it('returns the distance to a parallel line', () => {
+    // 0.0009° latitude north of the route ≈ 100 m.
+    const d = distanceToRoute(0.0009, 0.001, eastWest);
+    expect(d).toBeGreaterThan(90);
+    expect(d).toBeLessThan(110);
+  });
+
+  it('returns 0 without usable geometry', () => {
+    const empty = routeWithGeometry([[0, 0]]);
+    expect(distanceToRoute(0, 0, empty)).toBe(0);
   });
 });

@@ -45,9 +45,16 @@ export interface OSRMRoute {
   trafficFactor?: number;
   turnCount?: number;
   hardTurnCount?: number;
+  intersectionCount?: number;
 }
 
-export type RoutePreference = 'balanced' | 'fastest' | 'fewer-turns' | 'shortest';
+export type RoutePreference =
+  | 'balanced'
+  | 'fastest'
+  | 'fewer-turns'
+  | 'shortest'
+  | 'smooth'
+  | 'eco';
 
 export interface OSRMResponse {
   code: string;

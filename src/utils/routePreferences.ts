@@ -31,6 +31,7 @@ export function estimateComplexTraffic(route: OSRMRoute): OSRMRoute {
     trafficFactor,
     turnCount: turns,
     hardTurnCount: hardTurns,
+    intersectionCount: intersections,
   };
 }
 
@@ -41,19 +42,38 @@ export function rankRoutes(routes: OSRMRoute[], preference: RoutePreference): OS
   const minDuration = Math.min(...enriched.map((route) => route.duration));
   const minDistance = Math.min(...enriched.map((route) => route.distance));
   const maxTurns = Math.max(...enriched.map((route) => route.turnCount || 0), 1);
+  const maxHardTurns = Math.max(...enriched.map((route) => route.hardTurnCount || 0), 1);
+  const maxIntersections = Math.max(
+    ...enriched.map((route) => route.intersectionCount || 0),
+    1
+  );
 
   const score = (route: OSRMRoute) => {
     const duration = route.duration / minDuration;
     const distance = route.distance / minDistance;
     const turns = (route.turnCount || 0) / maxTurns;
-    const hardTurns = (route.hardTurnCount || 0) / maxTurns;
+    const hardTurns = (route.hardTurnCount || 0) / maxHardTurns;
+    const intersections = (route.intersectionCount || 0) / maxIntersections;
 
-    if (preference === 'fastest') return duration;
-    if (preference === 'shortest') return distance * 0.75 + duration * 0.25;
-    if (preference === 'fewer-turns') {
-      return turns * 0.55 + hardTurns * 0.2 + duration * 0.2 + distance * 0.05;
+    switch (preference) {
+      case 'fastest':
+        return duration;
+      case 'shortest':
+        return distance * 0.75 + duration * 0.25;
+      case 'fewer-turns':
+        return turns * 0.55 + hardTurns * 0.2 + duration * 0.2 + distance * 0.05;
+      case 'smooth':
+        // Comfortable driving: sharp/regular turns and junctions matter most,
+        // time and distance are secondary.
+        return (
+          hardTurns * 0.4 + turns * 0.2 + intersections * 0.2 + duration * 0.15 + distance * 0.05
+        );
+      case 'eco':
+        // Fuel-oriented: shorter distance and lower duration dominate.
+        return duration * 0.35 + distance * 0.45 + hardTurns * 0.1 + turns * 0.1;
+      default: // balanced
+        return duration * 0.55 + distance * 0.2 + turns * 0.17 + hardTurns * 0.08;
     }
-    return duration * 0.55 + distance * 0.2 + turns * 0.17 + hardTurns * 0.08;
   };
 
   return enriched.sort((a, b) => score(a) - score(b));

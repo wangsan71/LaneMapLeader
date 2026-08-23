@@ -48,6 +48,8 @@ export function RoutePanel({
           <option value="fastest">{t('route.fastest')}</option>
           <option value="fewer-turns">{t('route.fewerTurns')}</option>
           <option value="shortest">{t('route.shortest')}</option>
+          <option value="smooth">{t('route.smooth')}</option>
+          <option value="eco">{t('route.eco')}</option>
         </select>
       </label>
 
