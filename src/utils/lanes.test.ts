@@ -3,6 +3,8 @@ import {
   roadBearing,
   findNearestRoad,
   findNearestMatchingRoad,
+  bestSegmentOnRoad,
+  chooseStickyMatch,
   getDirection,
   roadHeadingDifference,
   snapToRoad,
@@ -295,6 +297,65 @@ describe('lanes utils', () => {
     it('returns the raw point when the segment is missing', () => {
       const badMatch: RoadMatch = { road: { ...road, path: [[0, 0]] }, segmentIndex: 0, distance: 5 };
       expect(snapToRoad(0.001, 0.0009, badMatch)).toEqual({ lat: 0.001, lng: 0.0009 });
+    });
+  });
+
+  describe('bestSegmentOnRoad', () => {
+    // Two parallel north-south roads at lng 0 and lng 1.
+    const roadA: Road = {
+      id: 'a',
+      name: 'A',
+      path: [[0, 0], [1, 0]],
+      lanesForward: [], lanesBackward: [], highway: 'primary', oneway: false, length: 1000,
+    };
+
+    it('returns the best heading-filtered segment on the road', () => {
+      // Heading north (0) matches the segment; point on the road.
+      const seg = bestSegmentOnRoad(0.1, 0, roadA, 0, 20);
+      expect(seg).not.toBeNull();
+      expect(seg!.road.id).toBe('a');
+      expect(seg!.distance).toBeLessThan(1);
+    });
+
+    it('returns null when the heading does not match the road', () => {
+      // Heading east (90) is perpendicular to the north-south road.
+      expect(bestSegmentOnRoad(0.1, 0, roadA, 90, 20)).toBeNull();
+    });
+  });
+
+  describe('chooseStickyMatch', () => {
+    const roadA: Road = {
+      id: 'a', name: 'A', path: [[0, 0], [1, 0]],
+      lanesForward: [], lanesBackward: [], highway: 'primary', oneway: false, length: 1000,
+    };
+    const roadB: Road = {
+      id: 'b', name: 'B', path: [[0, 0], [1, 0]],
+      lanesForward: [], lanesBackward: [], highway: 'primary', oneway: false, length: 1000,
+    };
+    const onA: RoadMatch = { road: roadA, segmentIndex: 0, distance: 20 };
+    const onB: RoadMatch = { road: roadB, segmentIndex: 0, distance: 12 };
+
+    it('returns nearest when there is no current road', () => {
+      expect(chooseStickyMatch(null, onB, null, 15)).toBe(onB);
+    });
+
+    it('stays on the current road when the nearest different road is within the margin', () => {
+      // onA=20m, onB=12m -> onB is closer by 8m, which is < 15m margin -> stay on A.
+      expect(chooseStickyMatch(roadA, onB, onA, 15)).toBe(onA);
+    });
+
+    it('switches to the nearest road when it is clearly better', () => {
+      // onA=20m, onB=4m -> onB closer by 16m, > 15m margin -> switch.
+      const onBFar: RoadMatch = { road: roadB, segmentIndex: 0, distance: 4 };
+      expect(chooseStickyMatch(roadA, onBFar, onA, 15)).toBe(onBFar);
+    });
+
+    it('returns nearest when the current road no longer matches (onCurrent null)', () => {
+      expect(chooseStickyMatch(roadA, onB, null, 15)).toBe(onB);
+    });
+
+    it('returns nearest when nearest is on the current road', () => {
+      expect(chooseStickyMatch(roadA, onA, onA, 15)).toBe(onA);
     });
   });
 });
